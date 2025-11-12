@@ -459,3 +459,355 @@ public sealed class Falling_Sand_Sim
     }
 
 }
+
+// 2D shapes (directly issue draw call as auto batched)
+public class Base_Shape_2D
+{
+    // Vars ----------------------------
+
+    protected Vector2 Position, Origin;
+    protected Rectangle Texture_rect;
+    protected Color Fill_color;
+    protected Texture2D Texture;
+    protected float Rotation;
+
+    protected bool Visible, Base_updated, Textured;
+
+    // Functions -----------------------
+
+    // cons
+    public Base_Shape_2D()
+    {
+        Position = new Vector2(0.0f, 0.0f);
+        Origin = new Vector2(0.0f, 0.0f);
+        Fill_color = Color.White;
+        Rotation = 0.0f;
+        Visible = true;
+        Base_updated = true;
+        Textured = false;
+
+        Texture = new Texture2D();
+    }
+
+    // setters
+    public void Set_Pos(Vector2 aPos)
+    {
+        Position = aPos;
+        Base_updated = true;
+    }
+    public void Set_Color(Color aCol)
+    {
+        Fill_color = aCol;
+        Base_updated = true;
+    }
+    public void Set_Texture(Texture2D aTex)
+    {
+        Texture = aTex;
+        Texture_rect = new Rectangle(0.0f, 0.0f, aTex.Width, aTex.Height);
+
+        Base_updated = true;
+        Textured = true;
+    }
+    public void Set_Visible(bool aVisible)
+    {
+        Visible = aVisible;
+        Base_updated = true;
+    }
+    public void Set_Origin(Vector2 aOrigin)
+    {
+        Origin = aOrigin;
+        Base_updated = true;
+    }
+    public void Set_Rotation(float aVal)
+    {
+        Rotation = aVal;
+        Base_updated = true;
+    }
+    public void Set_Tex_Rect(Rectangle aRect)
+    {
+        Texture_rect = aRect;
+        Base_updated = true;
+    }
+    public void Set_Base_updated(bool aVal)
+    {
+        Base_updated = aVal;
+    }
+
+    // getters
+    public Vector2 Get_Pos() { return Position; }
+    public Vector2 Get_Origin() { return Origin; }
+    public Color Get_Color() { return Fill_color; }
+    public Texture2D Get_Texture() { return Texture; }
+    public float Get_Rotation() { return Rotation; }
+    public bool Is_Visible() { return Visible; }
+    public bool Is_Textured() { return Textured; }
+    public bool Is_Base_updated() { return Base_updated; }
+    public Rectangle Get_Tex_Rect() { return Texture_rect; }
+
+    // remover
+    public void Remove_Texture()
+    {
+        Textured = false;
+        Base_updated = true;
+    }
+
+    // flag reset
+    public void Reset_Base_Updated()
+    {
+        Base_updated = false;
+    }
+}
+
+public sealed class My_Rect_Shape : Base_Shape_2D
+{
+    // Vars ----------------------------
+
+    private Vector2 Size;
+    private Rectangle Shape_rect; // maintain for easier drawing
+    private bool Updated, Outline_enabled;
+    private ushort Outline_tl, Outline_br; // top left and bottom right
+    private float Scale;
+
+    // Functions -----------------------
+
+    // cons
+    public My_Rect_Shape()
+    {
+        Size = new Vector2(0.0f, 0.0f);
+        Updated = Outline_enabled = false;
+        Outline_br = Outline_tl = 0;
+        Shape_rect = new Rectangle(0, 0, 0, 0);
+        Scale = 1.0f;
+    }
+    public My_Rect_Shape(Vector2 aPos, Vector2 aSize, Color aCol, bool aVisible, Vector2 aOrigin)
+    {
+        Position = aPos;
+        Size = aSize;
+        Fill_color = aCol;
+        Origin = aOrigin;
+        Rotation = 0.0f;
+        Visible = aVisible;
+        Base_updated = Outline_enabled = true;
+        Updated = true;
+        Textured = false;
+        Outline_br = Outline_tl = 0;
+        Shape_rect = new Rectangle(Position.X, Position.Y, Size.X, Size.Y);
+        Scale = 1;
+    }
+
+    // setters
+    public void Set_Size(Vector2 aSize)
+    {
+        // store
+        Size = aSize;
+
+        // set rect
+        Shape_rect.Width = Size.X;
+        Shape_rect.Height = Size.Y;
+
+        Updated = true;
+    }
+    public void Set_Outline(bool aEnable, ushort aThickness)
+    {
+        Outline_enabled = aEnable;
+        Outline_tl = aThickness;
+        Outline_br = (ushort)(aThickness * 2);
+        Updated = true;
+    }
+    public void Set_Scale(float aScale)
+    {
+        Scale = aScale;
+        Shape_rect.X = Position.X * aScale;
+        Shape_rect.Y = Position.Y * aScale;
+        Shape_rect.Width = Size.X * aScale;
+        Shape_rect.Height = Size.Y * aScale;
+
+        Updated = true;
+    }
+
+    // getters
+    public Vector2 Get_Size() { return Size; }
+    public Vec2i Get_Outline_Thickness() { return new Vec2i(Outline_tl, Outline_br); }
+    public float Get_Scale() { return Scale; }
+
+    // updaer for base shape
+    private void Base_Update()
+    {
+        Shape_rect.X = Position.X;
+        Shape_rect.Y = Position.Y;
+    }
+
+    public void Draw()
+    {
+        // skip if not visible
+        if (!Visible) return;
+        
+        // change data connected to base
+        if (Base_updated) Base_Update();
+
+        // draw outline if enabled
+        Raylib.DrawRectanglePro
+        (
+            new Rectangle(Shape_rect.X - Outline_tl, Shape_rect.Y - Outline_tl,
+            Shape_rect.X + Outline_br, Shape_rect.Y + Outline_br),
+            new Vector2(Origin.X, Origin.Y),
+            Rotation,
+            Color.Black
+        );
+
+        // draw acc to tex applied
+        if (Textured) Raylib.DrawTexturePro
+        (
+            Texture,
+            Texture_rect,
+            Shape_rect,
+            new Vector2(Origin.X, Origin.Y),
+            Rotation,
+            Fill_color
+        );
+        else Raylib.DrawRectanglePro
+        (
+            Shape_rect,
+            new Vector2(Origin.X, Origin.Y),
+            Rotation,
+            Fill_color
+        );
+
+        // set not Base_Updated once drawn
+        Base_updated = Updated = false;
+    }
+}
+
+// manually set things we needed
+public sealed class My_Button : Base_Shape_2D
+{
+    // Vars ----------------------
+
+    private string Txt;
+    private Vector2 Size;
+    private byte Font_size;
+    private Font Txt_font;
+    private Rectangle Shape_rect;
+    private bool Draw_outline, Updated;
+    private float Outline_size;
+
+    // Functions -----------------
+
+    // cons
+    public My_Button(Vector2 aPos, Vector2 aSize, Color aCol, string aTxt, byte aFont_size)
+    {
+        Position = aPos;
+        Size = aSize;
+        Fill_color = aCol;
+        Txt = aTxt;
+        Font_size = aFont_size;
+        Draw_outline = false;
+        Outline_size = 1;
+        Shape_rect.X = aPos.X;
+        Shape_rect.Y = aPos.Y;
+        Shape_rect.Width = aSize.X;
+        Shape_rect.Height = aSize.Y;
+        Updated = true;
+    }
+    public My_Button()
+    {
+        Position = new Vector2(0,0);
+        Size = new Vector2(1,1);
+        Txt = null;
+        Font_size = 24;
+        Txt = "";
+        Draw_outline = false;
+        Outline_size = 1;
+        Shape_rect.X = Position.X;
+        Shape_rect.Y = Position.Y;
+        Shape_rect.Width = Size.X;
+        Shape_rect.Height = Size.Y;
+        Updated = true;
+    }
+
+    // setters
+    public void Set_Size(Vector2 aSize)
+    {
+        Updated = true;
+        Size = aSize;
+
+        Shape_rect.Width = Size.X;
+        Shape_rect.Height = Size.Y;
+    }
+    public void Set_Text(string aTxt)
+    {
+        Updated = true;
+        Txt = aTxt;
+    }
+    public void Set_Font_Size(byte aSize)
+    {
+        Updated = true;
+        Font_size = aSize;
+    }
+    public void Set_Font(Font aFont)
+    {
+        Updated = true;
+        Txt_font = aFont;
+    }
+    public void Set_Outline(bool aOutline, byte aSize)
+    {
+        Draw_outline = aOutline;
+        Outline_size = aSize;
+
+        Updated = true;
+    }
+
+    // getters
+    public Vector2 Get_Size() { return Size; }
+    public string Get_Text() { return Txt; }
+    public byte Get_Font_Size() { return Font_size; }
+    public Font Get_Font() { return Txt_font; }
+
+    // click checks
+    public bool Is_Clicked()
+    {
+        // update pos if needed
+        if (Updated)
+        {
+            Shape_rect.X = Position.X;
+            Shape_rect.Y = Position.Y;
+        }
+        
+        // get info
+        return Raylib.IsMouseButtonPressed(MouseButton.Left) &&
+        Utility.Is_Inside(Raylib.GetMousePosition(), Shape_rect);
+    }
+
+    private void Update_Data()
+    {
+        Shape_rect.X = Position.X;
+        Shape_rect.Y = Position.Y;
+    }
+
+    // draw
+    public void Draw()
+    {
+        // skip if not visible
+        if (!Visible) return;
+
+        // base class data updated
+        if (Base_updated) Update_Data();
+
+        // outline if needed
+        if (Draw_outline)
+            Raylib.DrawRectanglePro(new Rectangle
+            (Position.X - Outline_size, Position.Y - Outline_size, Size.X + Outline_size * 2, Size.Y + Outline_size * 2),
+            Origin, Rotation, Color.Black);
+
+        // draw rect
+        Raylib.DrawRectanglePro(new Rectangle(Position.X, Position.Y, Size.X, Size.Y)
+        , Origin, Rotation, Fill_color);
+
+        // then txt
+        if (Txt.Length > 0) Raylib.DrawText(Txt, (int)Position.X, (int)Position.Y, Font_size, Color.Black);
+
+        // mark done
+        Updated = false;
+    }
+}
+
